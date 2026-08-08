@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>전사 근태 분석 리포트 (2026년 7월)</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --card:#ffffff; --text:#1f2430; --muted:#5b6472;
+    --border:#e2e5ea; --accent:#3457d5;
+    --outlier-bg:#fdecea; --outlier-border:#e5484d; --outlier-text:#8a1f22;
+    --late-bg:#fff4e0; --late-border:#e6a23c; --late-text:#7a4a06;
+    --head-bg:#eef1f7;
+    --chart-surface:#fcfcfb; --chart-bar:#2a78d6; --chart-grid:#e1e0d9;
+    --chart-axis:#898781; --chart-ink:#0b0b0b; --chart-ink-secondary:#52514e;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; padding:32px 16px; background:var(--bg); color:var(--text);
+    font-family:"Segoe UI","Malgun Gothic",Apple SD Gothic Neo,sans-serif;
+    line-height:1.55;
+  }
+  .wrap{max-width:920px; margin:0 auto;}
+  h1{font-size:1.5rem; margin:0 0 4px;}
+  .subtitle{color:var(--muted); font-size:.9rem; margin-bottom:28px;}
+  .card{
+    background:var(--card); border:1px solid var(--border); border-radius:10px;
+    padding:20px 24px; margin-bottom:20px;
+  }
+  .card h2{font-size:1.05rem; margin:0 0 14px; padding-bottom:8px; border-bottom:2px solid var(--accent); color:var(--accent);}
+  .summary-list{list-style:none; margin:0; padding:0;}
+  .summary-list li{padding:6px 0; border-bottom:1px dashed var(--border); font-size:.95rem;}
+  .summary-list li:last-child{border-bottom:none;}
+  .summary-list b{color:var(--accent);}
+  .note{color:var(--muted); font-size:.85rem; margin:0 0 12px;}
+  .table-scroll{overflow-x:auto;}
+  table{border-collapse:collapse; width:100%; font-size:.92rem; min-width:520px;}
+  th,td{padding:9px 12px; text-align:center; border:1px solid var(--border); white-space:nowrap;}
+  th{background:var(--head-bg); font-weight:600;}
+  tbody tr:nth-child(even){background:#fafbfc;}
+  tr.outlier td{background:var(--outlier-bg); color:var(--outlier-text); font-weight:600;}
+  tr.outlier td:first-child{border-left:4px solid var(--outlier-border);}
+  tr.late td{background:var(--late-bg); color:var(--late-text); font-weight:600;}
+  tr.late td:first-child{border-left:4px solid var(--late-border);}
+  .legend{display:flex; gap:16px; flex-wrap:wrap; font-size:.82rem; color:var(--muted); margin-top:12px;}
+  .legend span{display:inline-flex; align-items:center; gap:6px;}
+  .swatch{width:12px; height:12px; border-radius:3px; display:inline-block;}
+  .swatch.outlier{background:var(--outlier-bg); border:1px solid var(--outlier-border);}
+  .swatch.late{background:var(--late-bg); border:1px solid var(--late-border);}
+  footer{color:var(--muted); font-size:.82rem; text-align:center; margin-top:28px;}
+
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#14161b; --card:#1c1f26; --text:#e7e9ee; --muted:#9aa2b1;
+      --border:#2c313b; --accent:#7c93ff;
+      --outlier-bg:#3a1e1f; --outlier-border:#e5484d; --outlier-text:#ff9a9a;
+      --late-bg:#3a2c12; --late-border:#e6a23c; --late-text:#ffcf80;
+      --head-bg:#232732;
+      --chart-surface:#1c1f26; --chart-bar:#3987e5; --chart-grid:#2c2c2a;
+      --chart-axis:#898781; --chart-ink:#ffffff; --chart-ink-secondary:#c3c2b7;
+    }
+    tbody tr:nth-child(even){background:#20232b;}
+  }
+
+  .filter-row{display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px;}
+  .chip{
+    font: inherit; font-size:.85rem; cursor:pointer; user-select:none;
+    padding:6px 14px; border-radius:999px; border:1px solid var(--border);
+    background:var(--card); color:var(--muted); transition:background .12s,color .12s,border-color .12s;
+  }
+  .chip:hover{background:var(--head-bg);}
+  .chip.active{background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600;}
+  .chip.reset{border-style:dashed;}
+  .chart-wrap{position:relative; width:100%; height:280px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>전사 근태 분석 리포트</h1>
+  <div class="subtitle">2026년 7월 · 원본 파일: attendance_large_sample.csv</div>
+
+  <div class="card">
+    <h2>0. 데이터 정제 요약</h2>
+    <ul class="summary-list">
+      <li>중복 제거 건수: <b>3건</b></li>
+      <li>논리오류 제외 건수: <b>3건</b></li>
+      <li>휴직자 제외 인원수: <b>2명</b></li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>1. 전사 근태 요약</h2>
+    <ul class="summary-list">
+      <li>전체 분석 대상 인원: <b>28명</b> (휴직자 2명 제외)</li>
+      <li>부서별 총 야근 시간 합계: <b>478.0시간</b></li>
+      <li>월 3회 이상 지각 대상자 수: <b>3명</b></li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>2. 부서별 야근 및 휴가 현황</h2>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>부서명</th><th>총 야근 시간(h)</th><th>평균 야근 시간(h)</th>
+            <th>연차 사용(일)</th><th>반차 사용(일)</th><th>특별휴가 사용(일)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>개발팀</td><td>149.0</td><td>29.8</td><td>2.0</td><td>2.0</td><td>1.0</td></tr>
+          <tr><td>마케팅팀</td><td>81.0</td><td>13.5</td><td>6.0</td><td>3.5</td><td>2.0</td></tr>
+          <tr><td>영업팀</td><td>63.0</td><td>10.5</td><td>11.0</td><td>2.5</td><td>7.0</td></tr>
+          <tr><td>인사팀</td><td>93.5</td><td>18.7</td><td>5.0</td><td>2.0</td><td>1.0</td></tr>
+          <tr><td>재무팀</td><td>91.5</td><td>15.2</td><td>4.0</td><td>1.5</td><td>1.0</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card chart-card">
+    <h2>2-1. 부서별 야근 시간 그래프</h2>
+    <p class="note">부서 칩을 클릭하면 해당 부서만 그래프에서 켜고 끌 수 있습니다.</p>
+    <div class="filter-row" id="dept-filter"></div>
+    <div class="chart-wrap">
+      <canvas id="overtime-chart" role="img" aria-label="부서별 총 야근 시간 막대그래프"></canvas>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>3. 월 3회 이상 지각자 명단</h2>
+    <p class="note">지각 기준: 월 3회 이상 누적 발생 · 성명은 마스킹 처리됨</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr><th>사원 ID</th><th>성명</th><th>부서</th><th>누적 지각 횟수(회)</th></tr>
+        </thead>
+        <tbody>
+          <tr class="late"><td>E016</td><td>강OO</td><td>영업팀</td><td>5</td></tr>
+          <tr class="late"><td>E002</td><td>최OO</td><td>인사팀</td><td>4</td></tr>
+          <tr class="late"><td>E023</td><td>윤OO</td><td>마케팅팀</td><td>3</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="legend"><span><i class="swatch late"></i>지각 3회 이상 (강조)</span></div>
+  </div>
+
+  <div class="card">
+    <h2>4. 부서 평균 대비 야근 이상치 명단</h2>
+    <p class="note">이상치 기준: 개인 야근 시간이 부서 평균 야근 시간의 2배 이상</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>사원 ID</th><th>성명</th><th>부서</th>
+            <th>개인 야근 시간(h)</th><th>부서 평균 야근 시간(h)</th><th>배율</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="outlier"><td>E009</td><td>장OO</td><td>개발팀</td><td>69.5</td><td>29.8</td><td>2.3배</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="legend"><span><i class="swatch outlier"></i>부서 평균 대비 2배 이상 야근 (강조)</span></div>
+  </div>
+
+  <footer>본 리포트의 모든 수치는 데이터 기반 사실이며, 인사 평가나 판단은 포함하지 않습니다.</footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+(function(){
+  var deptData = [
+    { dept: "개발팀",   hours: 149.0 },
+    { dept: "마케팅팀", hours: 81.0 },
+    { dept: "영업팀",   hours: 63.0 },
+    { dept: "인사팀",   hours: 93.5 },
+    { dept: "재무팀",   hours: 91.5 }
+  ];
+
+  var active = new Set(deptData.map(function(d){ return d.dept; }));
+
+  function themeColors(){
+    var s = getComputedStyle(document.documentElement);
+    return {
+      bar: s.getPropertyValue("--chart-bar").trim(),
+      grid: s.getPropertyValue("--chart-grid").trim(),
+      axis: s.getPropertyValue("--chart-axis").trim(),
+      ink: s.getPropertyValue("--chart-ink").trim(),
+      inkSecondary: s.getPropertyValue("--chart-ink-secondary").trim(),
+      surface: s.getPropertyValue("--chart-surface").trim(),
+      border: s.getPropertyValue("--border").trim()
+    };
+  }
+
+  var valueLabelPlugin = {
+    id: "valueLabels",
+    afterDatasetsDraw: function(chart){
+      var c = themeColors();
+      var ctx = chart.ctx;
+      var meta = chart.getDatasetMeta(0);
+      ctx.save();
+      ctx.fillStyle = c.inkSecondary;
+      ctx.font = "600 12px system-ui, -apple-system, 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+      meta.data.forEach(function(bar, i){
+        var v = chart.data.datasets[0].data[i];
+        if (v === null || v === undefined) return;
+        ctx.fillText(v.toFixed(1) + "시간", bar.x, bar.y - 6);
+      });
+      ctx.restore();
+    }
+  };
+
+  var canvas = document.getElementById("overtime-chart");
+  var chart = new Chart(canvas, {
+    type: "bar",
+    data: {
+      labels: deptData.map(function(d){ return d.dept; }),
+      datasets: [{
+        data: deptData.map(function(d){ return d.hours; }),
+        backgroundColor: themeColors().bar,
+        borderRadius: { topLeft: 4, topRight: 4, bottomLeft: 0, bottomRight: 0 },
+        borderSkipped: false,
+        maxBarThickness: 24,
+        categoryPercentage: 0.6,
+        barPercentage: 0.9
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      layout: { padding: { top: 20 } },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          displayColors: false,
+          backgroundColor: themeColors().surface,
+          titleColor: themeColors().ink,
+          bodyColor: themeColors().ink,
+          borderColor: themeColors().border,
+          borderWidth: 1,
+          padding: 10,
+          callbacks: {
+            title: function(items){ return items[0].label; },
+            label: function(item){ return item.parsed.y.toFixed(1) + "시간"; }
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { display: false },
+          ticks: { color: themeColors().axis }
+        },
+        y: {
+          beginAtZero: true,
+          grid: { color: themeColors().grid },
+          border: { display: false },
+          ticks: {
+            color: themeColors().axis,
+            callback: function(v){ return v; }
+          }
+        }
+      }
+    },
+    plugins: [valueLabelPlugin]
+  });
+
+  function updateChartColors(){
+    var c = themeColors();
+    chart.data.datasets[0].backgroundColor = c.bar;
+    chart.options.plugins.tooltip.backgroundColor = c.surface;
+    chart.options.plugins.tooltip.titleColor = c.ink;
+    chart.options.plugins.tooltip.bodyColor = c.ink;
+    chart.options.plugins.tooltip.borderColor = c.border;
+    chart.options.scales.x.ticks.color = c.axis;
+    chart.options.scales.y.ticks.color = c.axis;
+    chart.options.scales.y.grid.color = c.grid;
+    chart.update();
+  }
+
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", updateChartColors);
+
+  function renderChart(){
+    var visible = deptData.filter(function(d){ return active.has(d.dept); });
+    chart.data.labels = visible.map(function(d){ return d.dept; });
+    chart.data.datasets[0].data = visible.map(function(d){ return d.hours; });
+    chart.update();
+  }
+
+  var filterRow = document.getElementById("dept-filter");
+
+  var resetChip = document.createElement("button");
+  resetChip.type = "button";
+  resetChip.className = "chip reset";
+  resetChip.textContent = "전체 보기";
+  resetChip.addEventListener("click", function(){
+    deptData.forEach(function(d){ active.add(d.dept); });
+    syncChips();
+    renderChart();
+  });
+  filterRow.appendChild(resetChip);
+
+  var chipEls = {};
+  deptData.forEach(function(d){
+    var chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "chip active";
+    chip.textContent = d.dept;
+    chip.addEventListener("click", function(){
+      if (active.has(d.dept)){
+        if (active.size === 1) return; // 최소 1개 부서는 항상 표시
+        active.delete(d.dept);
+      } else {
+        active.add(d.dept);
+      }
+      syncChips();
+      renderChart();
+    });
+    chipEls[d.dept] = chip;
+    filterRow.appendChild(chip);
+  });
+
+  function syncChips(){
+    deptData.forEach(function(d){
+      chipEls[d.dept].classList.toggle("active", active.has(d.dept));
+    });
+  }
+})();
+</script>
+</body>
+</html>
